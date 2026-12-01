@@ -21,8 +21,9 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPalette, QPen
+from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleOption, QWidget
 
 # ── Palettes ─────────────────────────────────────────────────────────────────
 # Every colour the interface uses, in a light and a dark variant. The module
@@ -491,14 +492,116 @@ def resolve_mode(setting: object) -> str:
 set_mode(LIGHT_MODE)
 
 
+_app_style: QProxyStyle | None = None
+
+
+class _ReadableIndicatorStyle(QProxyStyle):
+    """Fusion with check boxes and radio buttons that stay visible when dark.
+
+    Fusion outlines them with the window colour darkened by 40 %, which on a
+    dark window is all but black: an unticked box in a list or table could
+    not be seen. In the dark appearance they get a light outline, and a
+    ticked box an accent fill with a white tick, like the light appearance.
+    """
+
+    def drawPrimitive(  # noqa: N802 (Qt override)
+        self,
+        element: QStyle.PrimitiveElement,
+        option: QStyleOption,
+        painter: QPainter,
+        widget: QWidget | None = None,
+    ) -> None:
+        if is_dark() and element == QStyle.PrimitiveElement.PE_IndicatorCheckBox:
+            _draw_check_box(option, painter)
+            return
+        if is_dark() and element == QStyle.PrimitiveElement.PE_IndicatorRadioButton:
+            _draw_radio_button(option, painter)
+            return
+        super().drawPrimitive(element, option, painter, widget)
+
+
+def _indicator_colors(option: QStyleOption) -> tuple[QColor, QColor, bool]:
+    """(outline, fill when ticked, enabled) for a check box or radio button."""
+    state = option.state
+    enabled = bool(state & QStyle.StateFlag.State_Enabled)
+    hovered = bool(state & QStyle.StateFlag.State_MouseOver)
+    outline = QColor(ACCENT if hovered and enabled else TEXT_FAINT)
+    fill = QColor(ACCENT)
+    if not enabled:
+        outline.setAlpha(110)
+        fill.setAlpha(110)
+    return outline, fill, enabled
+
+
+def _draw_check_box(option: QStyleOption, painter: QPainter) -> None:
+    state = option.state
+    ticked = bool(state & QStyle.StateFlag.State_On)
+    partly = bool(state & QStyle.StateFlag.State_NoChange)
+    outline, fill, enabled = _indicator_colors(option)
+    side = min(option.rect.width(), option.rect.height()) - 2
+    box = QRectF(0, 0, side, side)
+    box.moveCenter(QRectF(option.rect).center())
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    if ticked or partly:
+        painter.setPen(QPen(fill, 1.0))
+        painter.setBrush(fill)
+    else:
+        painter.setPen(QPen(outline, 1.2))
+        painter.setBrush(QColor(SURFACE))
+    painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 2.5, 2.5)
+    mark = QColor(ON_ACCENT)
+    if not enabled:
+        mark.setAlpha(170)
+    pen = QPen(mark, max(1.6, side / 7.5))
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    if partly:
+        y = box.center().y()
+        painter.drawLine(
+            QPointF(box.left() + side * 0.25, y), QPointF(box.right() - side * 0.25, y)
+        )
+    elif ticked:
+        tick = QPainterPath(QPointF(box.left() + side * 0.22, box.top() + side * 0.52))
+        tick.lineTo(QPointF(box.left() + side * 0.42, box.top() + side * 0.72))
+        tick.lineTo(QPointF(box.left() + side * 0.78, box.top() + side * 0.30))
+        painter.drawPath(tick)
+    painter.restore()
+
+
+def _draw_radio_button(option: QStyleOption, painter: QPainter) -> None:
+    ticked = bool(option.state & QStyle.StateFlag.State_On)
+    outline, fill, _enabled = _indicator_colors(option)
+    side = min(option.rect.width(), option.rect.height()) - 2
+    circle = QRectF(0, 0, side, side)
+    circle.moveCenter(QRectF(option.rect).center())
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setPen(QPen(fill if ticked else outline, 1.2))
+    painter.setBrush(QColor(SURFACE))
+    painter.drawEllipse(circle.adjusted(0.6, 0.6, -0.6, -0.6))
+    if ticked:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(fill)
+        dot = side * 0.26
+        painter.drawEllipse(circle.center(), dot, dot)
+    painter.restore()
+
+
 def apply_theme(app: QApplication) -> None:
     """Give the whole application the shared look.
 
     Fusion is used as the base style so the stylesheet lands on the same
     widget geometry on every platform; the native Windows style ignores parts
-    of a stylesheet and mixes two looks in one window.
+    of a stylesheet and mixes two looks in one window. A thin proxy over it
+    keeps check boxes readable in the dark appearance.
     """
-    app.setStyle("Fusion")
+    global _app_style  # noqa: PLW0603 - the application's style must outlive this call
+    if not isinstance(app.style(), _ReadableIndicatorStyle):
+        _app_style = _ReadableIndicatorStyle("Fusion")
+        app.setStyle(_app_style)
     palette = QPalette()
     palette.setColor(QPalette.ColorRole.Window, QColor(WINDOW))
     palette.setColor(QPalette.ColorRole.WindowText, QColor(TEXT))

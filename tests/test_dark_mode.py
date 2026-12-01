@@ -250,3 +250,31 @@ def test_light_plot_menu_item_stores_the_choice(qtbot, monkeypatch, dark) -> Non
     assert shown
     action.trigger()
     assert window._settings.stored[theme.LIGHT_PLOT_SETTING] is False
+
+
+@pytest.mark.parametrize("ticked", [False, True])
+def test_check_boxes_stay_visible_in_dark_mode(qtbot, dark, ticked) -> None:
+    """Fusion outlines boxes with the darkened window colour: invisible when dark."""
+    from PySide6.QtWidgets import QApplication, QCheckBox, QStyle, QStyleOptionButton
+
+    app = QApplication.instance()
+    theme.apply_theme(app)
+    try:
+        box = QCheckBox("x")
+        box.setChecked(ticked)
+        qtbot.addWidget(box)
+        box.resize(60, 24)
+        option = QStyleOptionButton()
+        box.initStyleOption(option)
+        indicator = box.style().subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, option, box)
+        image = box.grab().toImage()
+        surface = _luminance(theme.SURFACE)
+        contrast = max(
+            abs(_luminance(image.pixelColor(x, y).name()) - surface)
+            for x in range(indicator.left(), indicator.right() + 1)
+            for y in range(indicator.top(), indicator.bottom() + 1)
+        )
+        assert contrast > 0.25
+    finally:
+        theme.set_mode(theme.LIGHT_MODE)
+        theme.apply_theme(app)
