@@ -188,12 +188,18 @@ class MainWindow(QMainWindow):
         exit_action.triggered.connect(self.close)
 
         edit_menu = menu_bar.addMenu("&Edit")
-        undo_action = self._undo_stack.createUndoAction(self, "&Undo")
+        # Own actions instead of QUndoStack.createUndoAction: the step names
+        # come from the commands in English and are shown translated.
+        undo_action = edit_menu.addAction(tr("&Undo"))
         undo_action.setShortcut("Ctrl+Z")
-        edit_menu.addAction(undo_action)
-        redo_action = self._undo_stack.createRedoAction(self, "&Redo")
+        undo_action.setEnabled(False)
+        undo_action.triggered.connect(self._undo_stack.undo)
+        redo_action = edit_menu.addAction(tr("&Redo"))
         redo_action.setShortcut("Ctrl+Y")
-        edit_menu.addAction(redo_action)
+        redo_action.setEnabled(False)
+        redo_action.triggered.connect(self._undo_stack.redo)
+        self._menu_undo_action = undo_action
+        self._menu_redo_action = redo_action
         edit_menu.addSeparator()
         copy_image_action = edit_menu.addAction(tr("Copy Spectrum &Image"))
         copy_image_action.setShortcut("Ctrl+Shift+C")
@@ -280,16 +286,27 @@ class MainWindow(QMainWindow):
         self._toolbar.match_spectrum.connect(self._on_match_spectrum)
 
     def _sync_history_buttons(self) -> None:
-        """Keep the toolbar's Undo/Redo buttons in step with the undo stack."""
+        """Keep the toolbar's and the Edit menu's Undo/Redo in step with the undo stack."""
+        from ui.command_names import command_label  # noqa: PLC0415
+
         try:
+            undo_text = command_label(self._undo_stack.undoText())
+            redo_text = command_label(self._undo_stack.redoText())
             self._toolbar.set_history_state(
                 can_undo=self._undo_stack.canUndo(),
                 can_redo=self._undo_stack.canRedo(),
-                undo_text=self._undo_stack.undoText(),
-                redo_text=self._undo_stack.redoText(),
+                undo_text=undo_text,
+                redo_text=redo_text,
             )
-        except RuntimeError:
-            # Signals can still arrive while Qt is tearing the window down.
+            for action, prefix, text, enabled in (
+                (self._menu_undo_action, tr("&Undo"), undo_text, self._undo_stack.canUndo()),
+                (self._menu_redo_action, tr("&Redo"), redo_text, self._undo_stack.canRedo()),
+            ):
+                action.setText(f"{prefix} {text}" if text else prefix)
+                action.setEnabled(enabled)
+        except (RuntimeError, AttributeError):
+            # Signals can still arrive while Qt is tearing the window down, or
+            # before the menu exists.
             return
 
     def _setup_language_menu(self) -> None:
@@ -2444,7 +2461,7 @@ class MainWindow(QMainWindow):
 
         query = self._project.corrected_spectrum or self._project.spectrum
         try:
-            return compare_bands(query, reference_spectrum).summary()
+            return compare_bands(query, reference_spectrum).summary(translate=tr)
         except Exception:  # noqa: BLE001 — a diagnostic must never block the overlay
             return ""
 
@@ -2513,6 +2530,7 @@ class MainWindow(QMainWindow):
             self._project,
             self._current_functional_group_results,
             self._current_match_results,
+            translate=tr,
         )
         self._consensus_panel.set_analysis(analysis)
         self._update_dock_badges()

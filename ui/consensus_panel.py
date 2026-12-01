@@ -223,53 +223,55 @@ class ConsensusPanel(QWidget):
             self.match_requested.emit(int(match.target_id))
 
     def _format_overview(self, analysis) -> str:
+        none = escape(tr("none"))
         confirmed = (
             ", ".join(escape(str(evidence.label)) for evidence in analysis.confirmed_features[:4])
-            or "none"
+            or none
         )
         uncertain = (
             ", ".join(escape(str(evidence.label)) for evidence in analysis.uncertain_features[:4])
-            or "none"
+            or none
         )
         conflicts = (
-            ", ".join(escape(str(evidence.label)) for evidence in analysis.conflicts[:3]) or "none"
+            ", ".join(escape(str(evidence.label)) for evidence in analysis.conflicts[:3]) or none
         )
         return (
             f"{escape(str(analysis.summary))}<br><br>"
-            f"<b>Confirmed:</b> {confirmed}<br>"
-            f"<b>Uncertain:</b> {uncertain}<br>"
-            f"<b>Conflicts:</b> {conflicts}"
+            f"<b>{escape(tr('Confirmed:'))}</b> {confirmed}<br>"
+            f"<b>{escape(tr('Uncertain:'))}</b> {uncertain}<br>"
+            f"<b>{escape(tr('Conflicts:'))}</b> {conflicts}"
         )
 
     def _format_hypothesis_detail(self, hypothesis) -> str:
+        none = f"• {escape(tr('none'))}"
         supporting = (
             "<br>".join(
                 f"• {escape(str(evidence.label))} ({evidence.score:.0f}%) — "
                 f"{escape(str(evidence.details))}"
                 for evidence in hypothesis.supporting_evidence[:4]
             )
-            or "• none"
+            or none
         )
         conflicts = (
             "<br>".join(
                 f"• {escape(str(evidence.label))} — {escape(str(evidence.details))}"
                 for evidence in hypothesis.conflicting_evidence[:3]
             )
-            or "• none"
+            or none
         )
         checks = (
             "<br>".join(
                 f"• {escape(str(evidence.label))} — {escape(str(evidence.details))}"
                 for evidence in hypothesis.recommended_checks[:3]
             )
-            or "• none"
+            or none
         )
         return (
             f"<b>{escape(str(hypothesis.title))}</b><br>"
             f"{escape(str(hypothesis.summary))}<br><br>"
-            f"<b>Supporting evidence</b><br>{supporting}<br><br>"
-            f"<b>Conflicts</b><br>{conflicts}<br><br>"
-            f"<b>Next checks</b><br>{checks}"
+            f"<b>{escape(tr('Supporting evidence'))}</b><br>{supporting}<br><br>"
+            f"<b>{escape(tr('Conflicts'))}</b><br>{conflicts}<br><br>"
+            f"<b>{escape(tr('Next checks'))}</b><br>{checks}"
         )
 
     def _score_color(self, score: float) -> QColor:

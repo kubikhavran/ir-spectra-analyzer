@@ -11,6 +11,7 @@ Architektonické pravidlo:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -40,19 +41,28 @@ class BandComparison:
     query_band_count: int
     reference_band_count: int
 
-    def summary(self, *, max_bands: int = 3) -> str:
-        """One-line, human-readable difference summary for the results panel."""
+    def summary(self, *, max_bands: int = 3, translate: Callable[[str], str] | None = None) -> str:
+        """One-line, human-readable difference summary for the results panel.
+
+        *translate* turns the English templates into the interface language
+        (the UI passes its ``tr``); the text stays English without it.
+        """
         if not self.query_band_count or not self.reference_band_count:
             return ""
+        tr = translate or (lambda text: text)
 
         def _bands(bands: tuple[DifferingBand, ...]) -> str:
             return ", ".join(f"{band.position:.0f}" for band in bands[:max_bands])
 
-        parts = [f"{self.shared_count} shared bands"]
+        parts = [tr("{count} shared bands").format(count=self.shared_count)]
         if self.only_in_query:
-            parts.append(f"only in sample: {_bands(self.only_in_query)} cm⁻¹")
+            parts.append(
+                tr("only in sample: {bands} cm⁻¹").format(bands=_bands(self.only_in_query))
+            )
         if self.only_in_reference:
-            parts.append(f"only in reference: {_bands(self.only_in_reference)} cm⁻¹")
+            parts.append(
+                tr("only in reference: {bands} cm⁻¹").format(bands=_bands(self.only_in_reference))
+            )
         return " · ".join(parts)
 
 

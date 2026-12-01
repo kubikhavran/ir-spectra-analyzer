@@ -78,3 +78,21 @@ def test_real_substituent_pair_reports_the_azide_and_methoxy_bands():
     # The methoxy C-H stretch is among the bands only the reference shows.
     assert any(abs(band.position - 2830.0) < 10.0 for band in comparison.only_in_reference)
     assert comparison.shared_count >= 15
+
+
+def test_summary_follows_the_interface_language():
+    from processing.band_difference import compare_bands
+    from ui import i18n
+
+    comparison = compare_bands(
+        _spectrum([1000.0, 1100.0, 1700.0]), _spectrum([1000.0, 1400.0, 1700.0])
+    )
+    try:
+        i18n.set_language(i18n.CZECH)
+        text = comparison.summary(translate=i18n.tr)
+    finally:
+        i18n.set_language(i18n.ENGLISH)
+    assert text.startswith("společné pásy: 2")
+    assert "jen ve vzorku: 1100 cm⁻¹" in text
+    assert "jen v referenci: 1400 cm⁻¹" in text
+    assert comparison.summary().startswith("2 shared bands")
