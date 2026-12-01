@@ -279,7 +279,7 @@ def test_batch_project_pdf_export_dialog_handles_missing_folders_safely(qtbot):
     qtbot.addWidget(dlg)
 
     dlg._on_export()
-    assert dlg._summary_label.text() == "No input folder selected."
+    assert dlg._summary_label.text() == "Choose project files or a folder first."
 
     dlg._input_folder_edit.setText("/tmp/input")
     dlg._on_export()
@@ -332,7 +332,7 @@ def test_batch_project_pdf_export_dialog_renders_summary_results(qtbot, tmp_path
     assert dlg._results_table.item(1, 1).text() == "skipped"
     assert dlg._results_table.item(2, 2).text() == "Parse failure"
     assert dlg._results_table.item(0, 3).text().endswith("ok.pdf")
-    assert "Total .irproj files found: 3" in dlg._summary_label.text()
+    assert "Projects processed: 3" in dlg._summary_label.text()
     assert "Exported: 1 | Skipped: 1 | Failed: 1" in dlg._summary_label.text()
 
 
@@ -477,3 +477,244 @@ def test_batch_project_pdf_export_dialog_runs_background_export_for_default_expo
 
     assert dlg._results_table.item(0, 0).text() == "sample.irproj"
     assert "Exported: 1 | Skipped: 0 | Failed: 0" in dlg._summary_label.text()
+
+
+# ---------------------------------------------------------------------------
+# Exporting chosen project files only
+# ---------------------------------------------------------------------------
+
+
+def _fake_pdf(project: Project, output_path: Path, *, report_options=None) -> None:
+    output_path.write_bytes(b"%PDF-FAKE " + project.name.encode())
+
+
+def test_export_files_exports_only_the_chosen_projects(tmp_path, monkeypatch):
+    folder = tmp_path / "input"
+    folder.mkdir()
+    for name in ("a", "b", "c"):
+        _write_project(folder / f"{name}.irproj")
+    exporter = BatchProjectPDFExporter()
+    monkeypatch.setattr(exporter, "_export_project", _fake_pdf)
+    seen: list[tuple[int, int, str]] = []
+
+    summary = exporter.export_files(
+        [folder / "c.irproj", folder / "a.irproj", folder / "c.irproj"],  # c twice
+        tmp_path / "out",
+        progress=lambda position, total, path: seen.append((position, total, path.name)),
+    )
+
+    assert [result.path.name for result in summary.results] == ["c.irproj", "a.irproj"]
+    assert summary.exported == 2
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["a.pdf", "c.pdf"]
+    assert seen == [(1, 2, "c.irproj"), (2, 2, "a.irproj")]
+    assert summary.input_folder == folder
+
+
+def test_export_files_reports_a_missing_file_and_goes_on(tmp_path, monkeypatch):
+    _write_project(tmp_path / "ok.irproj")
+    exporter = BatchProjectPDFExporter()
+    monkeypatch.setattr(exporter, "_export_project", _fake_pdf)
+
+    summary = exporter.export_files(
+        [tmp_path / "gone.irproj", tmp_path / "ok.irproj"], tmp_path / "out"
+    )
+
+    assert [result.status for result in summary.results] == [
+        BatchProjectPDFStatus.FAILED,
+        BatchProjectPDFStatus.EXPORTED,
+    ]
+    assert summary.results[0].reason == "project file not found"
+
+
+def test_projects_with_the_same_name_do_not_overwrite_each_other(tmp_path, monkeypatch):
+    for folder in ("week1", "week2"):
+        (tmp_path / folder).mkdir()
+        _write_project(tmp_path / folder / "sample.irproj")
+    exporter = BatchProjectPDFExporter()
+    monkeypatch.setattr(exporter, "_export_project", _fake_pdf)
+
+    summary = exporter.export_files(
+        [tmp_path / "week1" / "sample.irproj", tmp_path / "week2" / "sample.irproj"],
+        tmp_path / "out",
+        overwrite_mode="overwrite",
+    )
+
+    assert summary.exported == 2
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == [
+        "sample (1).pdf",
+        "sample.pdf",
+    ]
+    assert summary.input_folder == tmp_path
+
+
+def test_worker_exports_chosen_files_and_reports_progress(tmp_path, monkeypatch):
+    for name in ("a", "b"):
+        _write_project(tmp_path / f"{name}.irproj")
+    monkeypatch.setattr(BatchProjectPDFExporter, "_export_project", staticmethod(_fake_pdf))
+    worker = BatchProjectPDFExportWorker(
+        output_folder=tmp_path / "out",
+        files=[tmp_path / "b.irproj"],
+        report_options=ReportOptions(),
+        overwrite_mode="skip",
+    )
+    completed: list[BatchProjectPDFSummary] = []
+    progress: list[tuple[int, int, str]] = []
+    worker.completed.connect(completed.append)
+    worker.progress.connect(lambda position, total, path: progress.append((position, total, path)))
+
+    worker.run()
+
+    assert [result.path.name for result in completed[0].results] == ["b.irproj"]
+    assert progress == [(1, 1, str(tmp_path / "b.irproj"))]
+
+
+class _RecordingExporter:
+    """Stands in for the exporter; lists real folders and records what is exported."""
+
+    def __init__(self) -> None:
+        self.files: list[Path] | None = None
+
+    def scan_folder(self, folder: Path) -> list[Path]:
+        return BatchProjectPDFExporter().scan_folder(folder)
+
+    def export_files(self, files, output_folder, *, report_options, overwrite_mode):
+        self.files = list(files)
+        return BatchProjectPDFSummary(
+            input_folder=Path(files[0]).parent,
+            output_folder=Path(output_folder),
+            results=tuple(
+                BatchProjectPDFResult(
+                    path=Path(path),
+                    status=BatchProjectPDFStatus.EXPORTED,
+                    output_path=Path(output_folder) / f"{Path(path).stem}.pdf",
+                )
+                for path in files
+            ),
+        )
+
+    def export_folder(self, *args, **kwargs):  # pragma: no cover - must not be used
+        raise AssertionError("a listed selection exports the ticked files only")
+
+
+def _project_folder(tmp_path: Path, names=("A-01", "A-02", "B-01", "B-02")) -> Path:
+    folder = tmp_path / "projects"
+    folder.mkdir()
+    for name in names:
+        _write_project(folder / f"{name}.irproj")
+    (folder / "notes.txt").write_text("not a project", encoding="utf-8")
+    return folder
+
+
+def _ticked(dlg: BatchProjectPDFExportDialog) -> list[str]:
+    return [path.name for path in dlg._checked_files()]
+
+
+def test_dialog_lists_a_folder_with_every_project_ticked(qtbot, tmp_path):
+    folder = _project_folder(tmp_path)
+    dlg = BatchProjectPDFExportDialog(exporter=_RecordingExporter())
+    qtbot.addWidget(dlg)
+
+    dlg._set_input_folder(folder)
+
+    assert dlg._results_table.rowCount() == 4
+    assert _ticked(dlg) == ["A-01.irproj", "A-02.irproj", "B-01.irproj", "B-02.irproj"]
+    assert dlg._selection_label.text() == "4 of 4 selected"
+    assert not dlg._export_button.isEnabled()  # no output folder yet
+    dlg._set_output_folder(tmp_path / "out")
+    assert dlg._export_button.isEnabled()
+
+
+def test_dialog_ticks_only_the_picked_files_and_exports_them(qtbot, tmp_path, monkeypatch):
+    from ui.dialogs import batch_project_pdf_export_dialog as module
+
+    folder = _project_folder(tmp_path)
+    picked = [str(folder / "A-02.irproj"), str(folder / "B-01.irproj")]
+    monkeypatch.setattr(
+        module.QFileDialog, "getOpenFileNames", lambda *args, **kwargs: (picked, "")
+    )
+    exporter = _RecordingExporter()
+    dlg = BatchProjectPDFExportDialog(exporter=exporter)
+    qtbot.addWidget(dlg)
+
+    dlg._on_choose_files()
+    dlg._set_output_folder(tmp_path / "out")
+
+    assert dlg._input_folder_edit.text() == str(folder)
+    assert dlg._results_table.rowCount() == 4  # the whole folder is listed
+    assert _ticked(dlg) == ["A-02.irproj", "B-01.irproj"]
+    assert dlg._selection_label.text() == "2 of 4 selected"
+
+    dlg._on_export()
+
+    assert [path.name for path in exporter.files or []] == ["A-02.irproj", "B-01.irproj"]
+    statuses = {
+        dlg._results_table.item(row, 0).text(): dlg._results_table.item(row, 1).text()
+        for row in range(dlg._results_table.rowCount())
+    }
+    assert statuses == {
+        "A-01.irproj": "",
+        "A-02.irproj": "exported",
+        "B-01.irproj": "exported",
+        "B-02.irproj": "",
+    }
+    assert "Exported: 2 | Skipped: 0 | Failed: 0" in dlg._summary_label.text()
+
+
+def test_dialog_filter_select_none_and_space_toggle(qtbot, tmp_path):
+    from PySide6.QtCore import QItemSelectionModel, Qt
+
+    folder = _project_folder(tmp_path)
+    dlg = BatchProjectPDFExportDialog(exporter=_RecordingExporter())
+    qtbot.addWidget(dlg)
+    dlg._set_input_folder(folder)
+    dlg._set_output_folder(tmp_path / "out")
+
+    dlg._filter_edit.setText("a-")  # case-insensitive
+    assert [dlg._results_table.isRowHidden(row) for row in range(4)] == [
+        False,
+        False,
+        True,
+        True,
+    ]
+    dlg._select_none_button.click()  # only the visible rows
+    assert _ticked(dlg) == ["B-01.irproj", "B-02.irproj"]
+
+    dlg._filter_edit.clear()
+    dlg._select_none_button.click()
+    assert _ticked(dlg) == []
+    assert not dlg._export_button.isEnabled()
+    dlg._on_export()
+    assert dlg._summary_label.text() == "No project is ticked."
+
+    # Highlight rows 1-3 and press Space: all three get ticked at once.
+    table = dlg._results_table
+    table.setFocus()
+    selection = table.selectionModel()
+    for row in (1, 2, 3):
+        selection.select(
+            table.model().index(row, 0),
+            QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows,
+        )
+    qtbot.keyClick(table, Qt.Key.Key_Space)
+    assert _ticked(dlg) == ["A-02.irproj", "B-01.irproj", "B-02.irproj"]
+    assert dlg._export_button.isEnabled()
+    qtbot.keyClick(table, Qt.Key.Key_Space)
+    assert _ticked(dlg) == []
+
+
+def test_dialog_exports_real_pdfs_for_the_ticked_projects(qtbot, tmp_path):
+    """End to end: real projects, the real exporter on its worker thread, real PDFs."""
+    folder = _project_folder(tmp_path, names=("one", "two", "three"))
+    dlg = BatchProjectPDFExportDialog()
+    qtbot.addWidget(dlg)
+    dlg._set_input_files([folder / "one.irproj", folder / "three.irproj"])
+    dlg._set_output_folder(tmp_path / "pdf")
+
+    dlg._on_export()
+    qtbot.waitUntil(lambda: dlg._export_thread is None, timeout=60000)
+
+    pdfs = sorted((tmp_path / "pdf").glob("*.pdf"))
+    assert [pdf.name for pdf in pdfs] == ["one.pdf", "three.pdf"]
+    assert all(pdf.read_bytes().startswith(b"%PDF") for pdf in pdfs)
+    assert "Exported: 2 | Skipped: 0 | Failed: 0" in dlg._summary_label.text()
+    assert dlg._export_button.isEnabled()

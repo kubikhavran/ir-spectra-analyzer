@@ -122,6 +122,61 @@ CZECH_TEXTS: dict[str, str] = {
     "Batch Export PDF Reports": "Hromadný export PDF reportů",
     "Batch Generate Projects": "Hromadné vytvoření projektů",
     "Batch Export Project PDFs": "Hromadný export PDF z projektů",
+    "Choose project files or a folder with .irproj files": (
+        "Vyberte projekty nebo složku se soubory .irproj"
+    ),
+    "Choose Files...": "Zvolit soubory...",
+    "Pick particular projects (Ctrl+click or Shift+click picks several)": (
+        "Vybrat konkrétní projekty (více jich vyberete s Ctrl nebo Shift)"
+    ),
+    "List every project in a folder, all ticked": (
+        "Zobrazit všechny projekty ve složce, všechny zaškrtnuté"
+    ),
+    "Projects:": "Projekty:",
+    "Choose project files or a folder, and an output folder, then click Export.": (
+        "Vyberte projekty nebo složku a výstupní složku, pak klikněte na Exportovat."
+    ),
+    "Filter by name": "Filtrovat podle názvu",
+    "Select All": "Vybrat vše",
+    "Select None": "Zrušit výběr",
+    "Tick every listed project (only those the filter shows)": (
+        "Zaškrtnout všechny zobrazené projekty (jen ty, které ukazuje filtr)"
+    ),
+    "Untick every listed project (only those the filter shows)": (
+        "Odškrtnout všechny zobrazené projekty (jen ty, které ukazuje filtr)"
+    ),
+    "Tick the projects to export; Space ticks or unticks the highlighted rows": (
+        "Zaškrtněte projekty k exportu; mezerník přepne všechny zvýrazněné řádky"
+    ),
+    "File": "Soubor",
+    "Select Project Files": "Vybrat soubory projektů",
+    "IR projects (*.irproj)": "Projekty IR (*.irproj)",
+    "Select Folder with Project Files": "Vybrat složku se soubory projektů",
+    "Select Output Folder for PDF Reports": "Vybrat výstupní složku pro PDF reporty",
+    "Found {count} project file(s) in the folder; all are ticked.": (
+        "Ve složce je projektů: {count}; všechny jsou zaškrtnuté."
+    ),
+    "No .irproj files found in the selected folder.": (
+        "Ve vybrané složce nejsou žádné soubory .irproj."
+    ),
+    "{checked} of {count} project files are ticked.": "Zaškrtnuto {checked} z {count} projektů.",
+    "Ready to export project PDFs.": "Připraveno k exportu PDF z projektů.",
+    "{checked} of {total} selected": "Vybráno {checked} z {total}",
+    "Choose project files or a folder first.": "Nejdřív vyberte projekty nebo složku.",
+    "No output folder selected.": "Není vybraná výstupní složka.",
+    "No project is ticked.": "Není zaškrtnutý žádný projekt.",
+    "Exporting {position} of {total}: {name}…": "Export {position} z {total}: {name}…",
+    "exporting…": "exportuje se…",
+    "Exporting project PDFs…": "Probíhá export PDF z projektů…",
+    "Projects processed": "Zpracováno projektů",
+    "Exported": "Exportováno",
+    "Skipped": "Přeskočeno",
+    "Failed": "Selhalo",
+    "exported": "exportováno",
+    "skipped": "přeskočeno",
+    "failed": "selhalo",
+    "output file already exists": "výstupní soubor už existuje",
+    "project file not found": "soubor projektu nebyl nalezen",
     "Open a second workspace so another spectrum or project can stay open alongside this one": (
         "Otevře druhé okno, takže vedle tohoto může zůstat otevřené další spektrum nebo projekt"
     ),
