@@ -180,3 +180,47 @@ def test_consensus_uses_search_ranking_score_for_fingerprint_first_results():
     assert analysis.top_matches[0].score == 90.0
     assert analysis.overall_score == pytest.approx(31.5)
     assert all(0.0 <= conflict.score <= 100.0 for conflict in analysis.conflicts)
+
+
+def test_consensus_texts_follow_the_interface_language():
+    from core.functional_groups import FunctionalGroupScore
+    from core.peak import Peak
+    from core.project import Project
+    from processing.consensus_analysis import build_consensus_analysis
+    from ui import i18n
+
+    result = FunctionalGroupScore(
+        group_id="nitrile",
+        group_name="Nitrile",
+        color="#1ABC9C",
+        score=72.0,
+        summary="",
+        bands=(
+            _make_band(
+                band_id="nitrile_stretch",
+                label="C≡N stretch",
+                confidence=81.0,
+                role="required",
+                suggested_preset_names=("ν(C≡N) –C≡N",),
+            ),
+        ),
+    )
+    peak = Peak(position=2245.0, intensity=0.9, vibration_labels=["ν(C≡N) –C≡N"], vibration_ids=[1])
+    try:
+        i18n.set_language(i18n.CZECH)
+        analysis = build_consensus_analysis(
+            Project(name="Consensus", peaks=[peak]),
+            functional_group_results=[result],
+            match_results=[MatchResult(ref_id=1, name="Nitrile standard", score=0.78)],
+            translate=i18n.tr,
+        )
+    finally:
+        i18n.set_language(i18n.ENGLISH)
+
+    assert analysis.headline.startswith("Nejkonzistentnější obraz: Nitrile")
+    assert analysis.summary.startswith("Jistota interpretace")
+    assert "Přiřazené píky: 1/1." in analysis.summary
+    assert analysis.hypotheses[0].summary == "nalezené pásy: 1"
+    assert "spektrální shoda" in analysis.top_matches[0].details
+    # Names of groups and references are data and stay as they are.
+    assert analysis.top_matches[0].label == "Nitrile standard"

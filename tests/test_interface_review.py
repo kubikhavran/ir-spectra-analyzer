@@ -737,3 +737,28 @@ def test_range_preset_buttons_update_active_range_property(qtbot) -> None:
 
     widget._split_btn.setChecked(False)
     assert widget._range_buttons[0].property("activeRange") == "true"
+
+
+def test_undo_step_names_are_shown_in_the_interface_language(qtbot) -> None:
+    from ui import i18n
+    from ui.command_names import command_label
+
+    try:
+        i18n.set_language(i18n.CZECH)
+        assert command_label('Assign "ν(OH) –OH" to 3315.4 cm⁻¹') == (
+            "Přiřazení „ν(OH) –OH“ k 3315.4 cm⁻¹"
+        )
+        assert command_label("Delete 3 peaks") == "Smazání píků (3)"
+        assert command_label("Detect peaks") == "Detekce píků"
+        assert command_label("Something new") == "Something new"
+        window = _window(qtbot)
+        window._apply_project_to_ui(Project(name="p", spectrum=_absorbance_spectrum()))
+        window._on_peak_clicked(1500.0, 0.1, 0.2)
+        assert window._menu_undo_action.isEnabled()
+        assert window._menu_undo_action.text().startswith("&Zpět Přidání píku 1500")
+        assert "Přidání píku" in window._toolbar._undo_action.toolTip()
+        window._menu_undo_action.trigger()
+        assert window._project.peaks == []
+        assert window._menu_redo_action.isEnabled()
+    finally:
+        i18n.set_language(i18n.ENGLISH)

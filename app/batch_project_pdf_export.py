@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -11,6 +13,17 @@ from core.project import Project
 from reporting.pdf_generator import ReportOptions
 from reporting.report_builder import ReportBuilder
 from storage.project_serializer import ProjectSerializer
+
+#: Called before each project is exported: (position from 1, total, project file).
+ProgressCallback = Callable[[int, int, Path], None]
+
+REASON_OUTPUT_EXISTS = "output file already exists"
+REASON_NOT_FOUND = "project file not found"
+
+
+def _path_key(path: Path) -> str:
+    """Comparable form of a path (absolute, case-folded where the OS ignores case)."""
+    return os.path.normcase(os.path.abspath(path))
 
 
 class BatchProjectPDFStatus(StrEnum):
@@ -41,7 +54,7 @@ class BatchProjectPDFSummary:
 
     @property
     def total_found(self) -> int:
-        """Total number of `.irproj` files discovered in the input folder."""
+        """Number of `.irproj` files processed (found in the folder, or chosen)."""
         return len(self.results)
 
     @property
@@ -78,23 +91,91 @@ class BatchProjectPDFExporter:
         *,
         report_options: ReportOptions | None = None,
         overwrite_mode: str = "skip",
+        progress: ProgressCallback | None = None,
     ) -> BatchProjectPDFSummary:
         """Export PDF reports for all `.irproj` files in the input folder."""
         input_path = Path(input_folder)
-        output_path = Path(output_folder)
         files = self.scan_folder(input_path)
-        self._ensure_output_folder(output_path)
+        return self._export_paths(
+            files,
+            input_path,
+            Path(output_folder),
+            report_options=report_options,
+            overwrite_mode=overwrite_mode,
+            progress=progress,
+        )
+
+    def export_files(
+        self,
+        files: Iterable[str | Path],
+        output_folder: str | Path,
+        *,
+        report_options: ReportOptions | None = None,
+        overwrite_mode: str = "skip",
+        progress: ProgressCallback | None = None,
+    ) -> BatchProjectPDFSummary:
+        """Export PDF reports for the chosen project files only.
+
+        The files are exported in the given order; a file listed twice is
+        exported once, and a missing file is reported as failed without
+        stopping the others.
+        """
+        chosen: list[Path] = []
+        seen: set[str] = set()
+        for entry in files:
+            path = Path(entry)
+            key = _path_key(path)
+            if key not in seen:
+                seen.add(key)
+                chosen.append(path)
+        return self._export_paths(
+            chosen,
+            self._common_folder(chosen),
+            Path(output_folder),
+            report_options=report_options,
+            overwrite_mode=overwrite_mode,
+            progress=progress,
+        )
+
+    def _export_paths(
+        self,
+        files: list[Path],
+        input_folder: Path,
+        output_folder: Path,
+        *,
+        report_options: ReportOptions | None,
+        overwrite_mode: str,
+        progress: ProgressCallback | None,
+    ) -> BatchProjectPDFSummary:
+        """Export each project of *files* to a PDF in *output_folder*."""
+        self._ensure_output_folder(output_folder)
 
         results: list[BatchProjectPDFResult] = []
-        for file_path in files:
-            pdf_path = self._output_path_for(file_path, output_path)
-            action, resolved_path = resolve_output_path(pdf_path, overwrite_mode)
+        # PDFs written by this run: two projects with the same name (chosen
+        # from different folders) must not overwrite or skip each other.
+        written: set[str] = set()
+        for position, file_path in enumerate(files, start=1):
+            if progress is not None:
+                progress(position, len(files), file_path)
+            if not file_path.is_file():
+                results.append(
+                    BatchProjectPDFResult(
+                        path=file_path,
+                        status=BatchProjectPDFStatus.FAILED,
+                        reason=REASON_NOT_FOUND,
+                    )
+                )
+                continue
+
+            pdf_path = self._output_path_for(file_path, output_folder)
+            mode = "rename" if _path_key(pdf_path) in written else overwrite_mode
+            action, resolved_path = resolve_output_path(pdf_path, mode)
             if action == "skip":
                 results.append(
                     BatchProjectPDFResult(
                         path=file_path,
                         status=BatchProjectPDFStatus.SKIPPED,
-                        reason="output file already exists",
+                        reason=REASON_OUTPUT_EXISTS,
                         output_path=pdf_path,
                     )
                 )
@@ -117,6 +198,7 @@ class BatchProjectPDFExporter:
                 )
                 continue
 
+            written.add(_path_key(resolved_path))
             results.append(
                 BatchProjectPDFResult(
                     path=file_path,
@@ -126,10 +208,21 @@ class BatchProjectPDFExporter:
             )
 
         return BatchProjectPDFSummary(
-            input_folder=input_path,
-            output_folder=output_path,
+            input_folder=input_folder,
+            output_folder=output_folder,
             results=tuple(results),
         )
+
+    @staticmethod
+    def _common_folder(files: list[Path]) -> Path:
+        """The folder the chosen files share (their nearest common parent)."""
+        if not files:
+            return Path()
+        parents = [str(path.absolute().parent) for path in files]
+        try:
+            return Path(os.path.commonpath(parents))
+        except ValueError:  # different drives on Windows
+            return Path(parents[0])
 
     def scan_folder(self, folder: Path) -> list[Path]:
         """Return non-recursive `.irproj` files from a folder, sorted by filename."""

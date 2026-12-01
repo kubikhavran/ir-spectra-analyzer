@@ -122,6 +122,107 @@ CZECH_TEXTS: dict[str, str] = {
     "Batch Export PDF Reports": "Hromadný export PDF reportů",
     "Batch Generate Projects": "Hromadné vytvoření projektů",
     "Batch Export Project PDFs": "Hromadný export PDF z projektů",
+    "{count} shared bands": "společné pásy: {count}",
+    "Assign structure to {0}": "Přiřazení struktury k {0}",
+    "Add peak {0}": "Přidání píku {0}",
+    "Delete peak {0}": "Smazání píku {0}",
+    "Delete {0} peaks": "Smazání píků ({0})",
+    'Assign "{0}" to {1}': "Přiřazení „{0}“ k {1}",
+    'Remove "{0}" from {1}': "Odebrání „{0}“ z {1}",
+    "Edit vibration text for {0}": "Úprava textu vibrace u {0}",
+    "Set molecule structure": "Nastavení struktury molekuly",
+    "Arrange peak labels": "Rozmístění popisků píků",
+    "Detect peaks": "Detekce píků",
+    "Clear peaks": "Smazání všech píků",
+    "Library hit: {name}": "Shoda v knihovně: {name}",
+    "Expected in {low}–{high} cm-1": "Očekáváno v {low}–{high} cm-1",
+    "Inspect {low}–{high} cm-1": "Prohlédnout {low}–{high} cm-1",
+    "Assign a peak in {low}–{high} cm-1": "Přiřadit pík v {low}–{high} cm-1",
+    "Peak {position} cm-1": "Pík {position} cm-1",
+    'Assigned "{preset}" and aligns with {band}': "Přiřazeno „{preset}“, odpovídá pásu {band}",
+    "Chemistry evidence is split": "Chemické důkazy se rozcházejí",
+    "Top library matches are close": "Nejlepší shody z knihovny jsou si blízko",
+    "Most consistent picture: {title} (supported by library match {match})": (
+        "Nejkonzistentnější obraz: {title} (podporuje ho shoda z knihovny {match})"
+    ),
+    "Most consistent picture: {title}": "Nejkonzistentnější obraz: {title}",
+    "Best spectral match: {match}": "Nejlepší spektrální shoda: {match}",
+    "Not enough evidence for a consensus interpretation yet.": (
+        "Zatím není dost podkladů pro souhrnnou interpretaci."
+    ),
+    "Interpretation confidence {score}%.": "Jistota interpretace {score} %.",
+    "Top chemistry evidence: {name} ({score}%).": "Nejsilnější chemický důkaz: {name} ({score} %).",
+    "Top library hit: {name} ({score}%).": "Nejlepší shoda z knihovny: {name} ({score} %).",
+    "Assigned peaks: {assigned}/{total}.": "Přiřazené píky: {assigned}/{total}.",
+    "{matched} matched bands, {missing} missing required": (
+        "nalezené pásy: {matched}, chybějící povinné: {missing}"
+    ),
+    "{matched} matched bands": "nalezené pásy: {matched}",
+    "{quality} spectral match. {description}": "{quality} spektrální shoda. {description}",
+    "{quality} spectral match.": "{quality} spektrální shoda.",
+    "Confirmed:": "Potvrzeno:",
+    "Uncertain:": "Nejisté:",
+    "Conflicts:": "Rozpory:",
+    "Supporting evidence": "Podpůrné důkazy",
+    "Conflicts": "Rozpory",
+    "Next checks": "Další kontroly",
+    "only in sample: {bands} cm⁻¹": "jen ve vzorku: {bands} cm⁻¹",
+    "only in reference: {bands} cm⁻¹": "jen v referenci: {bands} cm⁻¹",
+    "Choose project files or a folder with .irproj files": (
+        "Vyberte projekty nebo složku se soubory .irproj"
+    ),
+    "Choose Files...": "Zvolit soubory...",
+    "Pick particular projects (Ctrl+click or Shift+click picks several)": (
+        "Vybrat konkrétní projekty (více jich vyberete s Ctrl nebo Shift)"
+    ),
+    "List every project in a folder, all ticked": (
+        "Zobrazit všechny projekty ve složce, všechny zaškrtnuté"
+    ),
+    "Projects:": "Projekty:",
+    "Choose project files or a folder, and an output folder, then click Export.": (
+        "Vyberte projekty nebo složku a výstupní složku, pak klikněte na Exportovat."
+    ),
+    "Filter by name": "Filtrovat podle názvu",
+    "Select All": "Vybrat vše",
+    "Select None": "Zrušit výběr",
+    "Tick every listed project (only those the filter shows)": (
+        "Zaškrtnout všechny zobrazené projekty (jen ty, které ukazuje filtr)"
+    ),
+    "Untick every listed project (only those the filter shows)": (
+        "Odškrtnout všechny zobrazené projekty (jen ty, které ukazuje filtr)"
+    ),
+    "Tick the projects to export; Space ticks or unticks the highlighted rows": (
+        "Zaškrtněte projekty k exportu; mezerník přepne všechny zvýrazněné řádky"
+    ),
+    "File": "Soubor",
+    "Select Project Files": "Vybrat soubory projektů",
+    "IR projects (*.irproj)": "Projekty IR (*.irproj)",
+    "Select Folder with Project Files": "Vybrat složku se soubory projektů",
+    "Select Output Folder for PDF Reports": "Vybrat výstupní složku pro PDF reporty",
+    "Found {count} project file(s) in the folder; all are ticked.": (
+        "Ve složce je projektů: {count}; všechny jsou zaškrtnuté."
+    ),
+    "No .irproj files found in the selected folder.": (
+        "Ve vybrané složce nejsou žádné soubory .irproj."
+    ),
+    "{checked} of {count} project files are ticked.": "Zaškrtnuto {checked} z {count} projektů.",
+    "Ready to export project PDFs.": "Připraveno k exportu PDF z projektů.",
+    "{checked} of {total} selected": "Vybráno {checked} z {total}",
+    "Choose project files or a folder first.": "Nejdřív vyberte projekty nebo složku.",
+    "No output folder selected.": "Není vybraná výstupní složka.",
+    "No project is ticked.": "Není zaškrtnutý žádný projekt.",
+    "Exporting {position} of {total}: {name}…": "Export {position} z {total}: {name}…",
+    "exporting…": "exportuje se…",
+    "Exporting project PDFs…": "Probíhá export PDF z projektů…",
+    "Projects processed": "Zpracováno projektů",
+    "Exported": "Exportováno",
+    "Skipped": "Přeskočeno",
+    "Failed": "Selhalo",
+    "exported": "exportováno",
+    "skipped": "přeskočeno",
+    "failed": "selhalo",
+    "output file already exists": "výstupní soubor už existuje",
+    "project file not found": "soubor projektu nebyl nalezen",
     "Open a second workspace so another spectrum or project can stay open alongside this one": (
         "Otevře druhé okno, takže vedle tohoto může zůstat otevřené další spektrum nebo projekt"
     ),
