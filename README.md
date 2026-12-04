@@ -1,5 +1,7 @@
 # IR Spectra Analyzer
 
+[Česká verze](README.cs.md)
+
 IR Spectra Analyzer is a desktop program for the interpretation of infrared spectra. It
 opens spectra saved by Thermo Fisher OMNIC, helps you mark the peaks and assign them to
 vibrations, compares the spectrum with the structure you expect, searches a library of
